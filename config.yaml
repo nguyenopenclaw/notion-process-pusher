@@ -1,0 +1,23 @@
+project:
+  name: notion-process-pusher
+  description: "Slack & Notion powered process compliance agent"
+  owner: "TODO: FILL_ME"
+
+agent:
+  role: "Process Compliance Manager"
+  goal: "Получать процессы из Notion и следить за исполнением через Slack."
+  quiet_hours_utc: [22, 6]
+
+integrations:
+  slack:
+    socket_mode: true
+    scopes:
+      - app_mentions:read
+      - chat:write
+      - im:history
+      - users:read
+  notion:
+    database_schema: "Name (title), Slug (rich_text), Steps (children)"
+
+tracker:
+  reminder_interval_minutes: 60
