@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -14,6 +14,7 @@ class StepStatus:
     description: str | None
     status: str = "pending"
     last_ping_ts: float = field(default_factory=time.time)
+    notion_block_id: str | None = None
 
 
 @dataclass
@@ -23,6 +24,7 @@ class ProcessAssignment:
     steps: List[StepStatus]
     assignee_id: str
     channel_id: str
+    notion_page_id: str | None = None
     created_ts: float = field(default_factory=time.time)
 
 
@@ -34,11 +36,11 @@ class ProcessTracker:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._reminder_interval = reminder_interval
-        self._callback = None
+        self._callback: Callable[[ProcessAssignment, int], None] | None = None
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
-    def set_ping_callback(self, callback):
+    def set_ping_callback(self, callback: Callable[[ProcessAssignment, int], None]) -> None:
         self._callback = callback
 
     def create_assignment(self, assignment: ProcessAssignment) -> None:
@@ -49,14 +51,16 @@ class ProcessTracker:
         with self._lock:
             return self._assignments.get(assignment_id)
 
-    def mark_step_done(self, assignment_id: str, step_index: int) -> Optional[StepStatus]:
+    def mark_step_done(
+        self, assignment_id: str, step_index: int
+    ) -> Optional[Tuple[ProcessAssignment, StepStatus]]:
         with self._lock:
             assignment = self._assignments.get(assignment_id)
             if not assignment or step_index < 0 or step_index >= len(assignment.steps):
                 return None
             assignment.steps[step_index].status = "done"
             assignment.steps[step_index].last_ping_ts = time.time()
-            return assignment.steps[step_index]
+            return assignment, assignment.steps[step_index]
 
     def stop(self) -> None:
         self._stop_event.set()

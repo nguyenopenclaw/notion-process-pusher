@@ -18,6 +18,8 @@ integrations:
       - users:read
   notion:
     database_schema: "Name (title), Slug (rich_text), Steps (children)"
+    assignment_parent_page: "Provided via NOTION_PARENT_PAGE_ID"
+    checklist_mode: "to_do blocks auto-updated"
 
 tracker:
   reminder_interval_minutes: 60

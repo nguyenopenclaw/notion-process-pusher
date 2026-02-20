@@ -37,7 +37,24 @@ def build_slack_handler(
 
     def _assign_process(channel_id: str, process_ref: str, assignee_id: str) -> str:
         document = notion_client.fetch_process(process_ref)
-        steps = [StepStatus(step_id=step.step_id, title=step.title, description=step.description) for step in document.steps]
+        checklist_info = notion_client.create_checklist_page(document, document.steps, assignee_id)
+        page_id: str | None = None
+        block_ids: list[str] = []
+        if checklist_info:
+            page_id, block_ids = checklist_info
+
+        steps: list[StepStatus] = []
+        for idx, step in enumerate(document.steps):
+            notion_block_id = block_ids[idx] if idx < len(block_ids) else None
+            steps.append(
+                StepStatus(
+                    step_id=step.step_id,
+                    title=step.title,
+                    description=step.description,
+                    notion_block_id=notion_block_id,
+                )
+            )
+
         assignment_id = str(uuid.uuid4())
         tracker.create_assignment(
             ProcessAssignment(
@@ -46,16 +63,23 @@ def build_slack_handler(
                 steps=steps,
                 assignee_id=assignee_id,
                 channel_id=channel_id,
+                notion_page_id=page_id,
             )
         )
         steps_text = "\n".join([f"{idx + 1}. {step.title}" for idx, step in enumerate(steps)])
+        message_lines = [
+            f"📋 Стартуем процесс '{document.title}'. Исполнитель <@{assignee_id}>",
+            f"ID назначения: {assignment_id}",
+            "Шаги:",
+            steps_text,
+            f"Подтверждай каждый шаг командой 'done {assignment_id} <номер шага>'",
+        ]
+        if page_id:
+            public_page_id = page_id.replace("-", "")
+            message_lines.append(f"Notion checklist: https://www.notion.so/{public_page_id}")
         app.client.chat_postMessage(
             channel=channel_id,
-            text=(
-                f"📋 Стартуем процесс '{document.title}'. Исполнитель <@{assignee_id}>.\n"
-                f"ID назначения: {assignment_id}\nШаги:\n{steps_text}\n"
-                "Подтверждай каждый шаг командой 'done {assignment_id} <номер шага>'."
-            ),
+            text="\n".join(message_lines),
         )
         return assignment_id
 
@@ -114,8 +138,11 @@ def build_slack_handler(
             except ValueError:
                 say("Номер шага должен быть числом.")
                 return
-            step = tracker.mark_step_done(assignment_id, step_index)
-            if step:
+            result = tracker.mark_step_done(assignment_id, step_index)
+            if result:
+                assignment, step = result
+                if step.notion_block_id:
+                    notion_client.update_checklist_block(step.notion_block_id, True)
                 say(f"✅ Шаг '{step.title}' отмечен как выполнен.")
             else:
                 say("Не нашёл такое назначение или шаг.")

@@ -28,6 +28,7 @@ def main() -> None:
     slack_app_token = os.getenv("SLACK_APP_TOKEN")
     notion_api_key = os.getenv("NOTION_API_KEY")
     notion_database_id = os.getenv("NOTION_DATABASE_ID")
+    notion_parent_page_id = os.getenv("NOTION_PARENT_PAGE_ID")
 
     missing = [
         name
@@ -36,13 +37,18 @@ def main() -> None:
             ("SLACK_APP_TOKEN", slack_app_token),
             ("NOTION_API_KEY", notion_api_key),
             ("NOTION_DATABASE_ID", notion_database_id),
+            ("NOTION_PARENT_PAGE_ID", notion_parent_page_id),
         ]
         if not value
     ]
     if missing:
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
 
-    notion_client = NotionProcessClient(api_key=notion_api_key, database_id=notion_database_id)
+    notion_client = NotionProcessClient(
+        api_key=notion_api_key,
+        database_id=notion_database_id,
+        parent_page_id=notion_parent_page_id,
+    )
     tracker = ProcessTracker()
 
     handler = build_slack_handler(

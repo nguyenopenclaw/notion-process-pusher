@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from notion_client import Client
 
@@ -22,9 +22,10 @@ class ProcessDocument:
 
 
 class NotionProcessClient:
-    def __init__(self, api_key: str, database_id: str) -> None:
+    def __init__(self, api_key: str, database_id: str, parent_page_id: str | None = None) -> None:
         self._client = Client(auth=api_key)
         self._database_id = database_id
+        self._parent_page_id = parent_page_id
 
     def fetch_process(self, reference: str) -> ProcessDocument:
         """Fetch process description by ID or title."""
@@ -75,3 +76,46 @@ class NotionProcessClient:
         if not steps:
             steps.append(ProcessStep(step_id=page_id, title="Check Notion process", description=None))
         return steps
+
+    def create_checklist_page(
+        self, process: ProcessDocument, steps: List[ProcessStep], assignee_id: str
+    ) -> Optional[Tuple[str, List[str]]]:
+        if not self._parent_page_id:
+            return None
+
+        page = self._client.pages.create(
+            parent={"page_id": self._parent_page_id},
+            properties={
+                "title": {
+                    "title": [
+                        {
+                            "text": {
+                                "content": f"{process.title} · {assignee_id}",
+                            }
+                        }
+                    ]
+                }
+            },
+        )
+        checklist_blocks = [
+            {
+                "object": "block",
+                "type": "to_do",
+                "to_do": {
+                    "rich_text": [
+                        {
+                            "type": "text",
+                            "text": {"content": step.title},
+                        }
+                    ],
+                    "checked": False,
+                },
+            }
+            for step in steps
+        ]
+        response = self._client.blocks.children.append(page["id"], children=checklist_blocks)
+        block_ids = [block["id"] for block in response.get("results", [])]
+        return page["id"], block_ids
+
+    def update_checklist_block(self, block_id: str, checked: bool) -> None:
+        self._client.blocks.update(block_id, to_do={"checked": checked})

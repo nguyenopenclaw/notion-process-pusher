@@ -4,8 +4,8 @@ CrewAI-friendly Slack agent that reads process definitions from Notion and nudge
 
 ## Features
 - Socket Mode Slack bot with DM + @mention commands (`track process <slug> for @user`).
-- Notion integration that pulls numbered steps from a database page.
-- Assignment tracker that pings assignees every hour until they reply `done <assignment_id> <step>`.
+- Notion integration that pulls numbered steps from a database page and автогенерирует to-do чек-лист страничку под процесс.
+- Assignment tracker that пингует исполнителей каждый час и синхронизирует галочки в Notion после `done <assignment_id> <step>`.
 - Guardrails captured in `config.yaml`, ready for CrewAI orchestration.
 
 ## Prerequisites
@@ -19,6 +19,7 @@ Copy `.env.example` to `.env` and fill:
 - `SLACK_APP_TOKEN` — App-level token for Socket Mode (starts with `xapp-`).
 - `NOTION_API_KEY` — Internal integration token with access to the database.
 - `NOTION_DATABASE_ID` — Target Notion database containing process entries.
+- `NOTION_PARENT_PAGE_ID` — Page where generated to-do checklists for assignments will live.
 
 ## Slack App Setup
 1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) → "From scratch".
@@ -32,7 +33,8 @@ Copy `.env.example` to `.env` and fill:
    - `Name` (Title)
    - `Slug` (Rich text) for easy lookup
 2. Add the Notion integration to the database (Share → invite the integration).
-3. Copy the database ID from the URL (the segment after `https://www.notion.so/<workspace>/`).
+3. Choose/create a parent page that will host assignment checklists, share it with the same integration, and copy its ID for `NOTION_PARENT_PAGE_ID`.
+4. Copy the database ID from the URL (the segment after `https://www.notion.so/<workspace>/`).
 
 ## Local Development
 ```bash
@@ -46,8 +48,8 @@ python -m src.main
 ### Usage
 - Mention the bot in any channel: `@notion-process-pusher track process onboarding for @U12345`.
 - Or DM the bot with the same command.
-- The bot fetches the process from Notion, lists steps, and assigns an ID.
-- The assignee confirms each step via DM: `done <assignment_id> <step_number>`.
+- The bot fetches the process from Notion, lists steps, создаёт отдельную страницу‑чеклист и выдаёт ID назначения.
+- Исполнитель подтверждает шаги в DM командой `done <assignment_id> <step_number>`; галочки на странице Notion обновляются автоматически.
 
 ## Project Layout
 ```
